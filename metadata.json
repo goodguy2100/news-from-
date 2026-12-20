@@ -1,0 +1,6 @@
+{
+  "name": "BOB CEO FORUM",
+  "description": "BOB CEO FORUM is a rewards-based community forum for news, updates, polls, and feedback where members sign up with their phone number to earn points for likes, comments, shares, and referrals redeemable for airtime and data bundles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
