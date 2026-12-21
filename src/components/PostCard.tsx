@@ -48,7 +48,7 @@ export function PostCard({
   }
 
   return (
-    <article className="bg-white rounded-2xl border border-border-hairline overflow-hidden transition-colors">
+    <article className="bg-white rounded-2xl border border-border-hairline overflow-hidden transition-all hover:shadow-[0_8px_30px_rgba(15,35,66,0.08)] hover:border-navy-100">
       <div className="p-5 sm:p-6">
         {/* Clean zero-pill inline metadata */}
         <div className="flex items-start justify-between gap-3">

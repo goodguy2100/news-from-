@@ -9,6 +9,9 @@ import {
   X,
   ArrowRight,
   Check,
+  Info,
+  Image,
+  Users,
 } from 'lucide-react';
 import { apiRequest, getOrCreateDeviceId } from './lib/api.ts';
 import {
@@ -24,8 +27,13 @@ import { NewPostModal } from './components/NewPostModal.tsx';
 import { RewardsView } from './components/RewardsView.tsx';
 import { ReferralsView } from './components/ReferralsView.tsx';
 import { AdminView } from './components/AdminView.tsx';
+import { AboutView } from './components/AboutView.tsx';
+import { RoadmapView } from './components/RoadmapView.tsx';
+import { ImpactsView } from './components/ImpactsView.tsx';
+import { GalleryView } from './components/GalleryView.tsx';
+import { JoinView } from './components/JoinView.tsx';
 
-type AppTab = 'feed' | 'rewards' | 'referrals' | 'admin';
+type AppTab = 'feed' | 'about' | 'roadmap' | 'impacts' | 'gallery' | 'join' | 'rewards' | 'referrals' | 'admin';
 
 interface ToastMessage {
   id: number;
@@ -39,11 +47,18 @@ const FEED_FILTERS = [
   { id: 'community', label: 'Community' },
   { id: 'poll', label: 'Polls' },
   { id: 'feedback', label: 'Feedback' },
-  { id: 'following', label: 'Following' },
 ] as const;
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('feed');
+
+  // Hidden admin access: open the site with #admin (or ?admin=1). No visible link.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (window.location.hash === '#admin' || params.get('admin') === '1') {
+      setActiveTab('admin');
+    }
+  }, []);
   const [memberToken, setMemberToken] = useState<string | null>(null);
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [member, setMember] = useState<MemberProfile | null>(null);
@@ -294,7 +309,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-surface-canvas text-navy-900 pb-20 md:pb-12">
       {/* Top Bar Contract: 3 zones (Brand — 4 single-line links — 1 primary action) */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-border-hairline">
+      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-border-hairline shadow-[0_1px_2px_rgba(15,35,66,0.06)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-8">
           <button
             type="button"
@@ -308,9 +323,12 @@ export default function App() {
             {(
               [
                 { id: 'feed', label: 'Feed' },
+                { id: 'about', label: 'About' },
+                { id: 'roadmap', label: 'Roadmap' },
+                { id: 'impacts', label: 'Impacts' },
+                { id: 'gallery', label: 'Gallery' },
                 { id: 'rewards', label: 'Rewards' },
-                { id: 'referrals', label: 'Referrals' },
-                { id: 'admin', label: 'Admin' },
+                { id: 'referrals', label: 'Share' },
               ] as const
             ).map((item) => (
               <button
@@ -409,44 +427,6 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="bg-white rounded-2xl border border-border-hairline p-4 space-y-3">
-                <p className="px-1 text-xs font-semibold text-slate-500">Channels</p>
-                <div className="space-y-2.5">
-                  {FORUM_CHANNELS.map((ch) => {
-                    const isFollowing = Boolean(member?.followedChannels.includes(ch.id));
-                    const isActive = channelFilter === ch.id;
-                    return (
-                      <div key={ch.id} className="flex items-start justify-between gap-2 px-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setChannelFilter(isActive ? 'all' : ch.id);
-                            setCategoryFilter('all');
-                          }}
-                          className={`text-left min-w-0 cursor-pointer ${
-                            isActive ? 'text-accent-orange' : 'text-navy-900 hover:text-accent-orange'
-                          }`}
-                        >
-                          <p className="text-sm font-semibold leading-snug">{ch.name}</p>
-                          <p className="text-xs text-slate-500 line-clamp-1">{ch.description}</p>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleFollowChannel(ch.id)}
-                          aria-label={isFollowing ? `Unfollow ${ch.name}` : `Follow ${ch.name}`}
-                          className={`mt-0.5 text-xs font-semibold shrink-0 px-2 py-1 rounded cursor-pointer ${
-                            isFollowing
-                              ? 'text-accent-orange bg-accent-orange-soft'
-                              : 'text-slate-500 hover:text-navy-900'
-                          }`}
-                        >
-                          {isFollowing ? <Check className="w-3.5 h-3.5" /> : 'Follow'}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
             </aside>
 
             {/* Center Feed Column */}
@@ -473,13 +453,13 @@ export default function App() {
               </div>
 
               {/* Compact Feed Header (New Post shown only when Admin is unlocked) */}
-              <div className="bg-white rounded-2xl border border-border-hairline p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="bg-gradient-to-br from-navy-900 via-navy-800 to-navy-950 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
                 <div>
-                  <h1 className="text-xl sm:text-2xl font-bold text-navy-900 tracking-tight">
-                    Community Feed & Feedback
+                  <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                    Updates & Conversation
                   </h1>
-                  <p className="text-sm text-slate-600 mt-0.5">
-                    Official updates and polls from the admin — like, vote, comment (up to {POINT_RULES.MAX_COMMENT_WORDS} words), and share to earn points.
+                  <p className="text-sm text-white/70 mt-1">
+                    Official updates, community polls and feedback from the people. Share and comment so more people stay informed.
                   </p>
                 </div>
                 {adminToken && (
@@ -553,7 +533,7 @@ export default function App() {
 
             {/* Right Sidebar: Points Wallet & Earning Rules */}
             <aside className="lg:col-span-3 space-y-5 lg:sticky lg:top-24">
-              <div className="bg-navy-900 text-white rounded-2xl p-5 space-y-4">
+              <div className="bg-gradient-to-br from-navy-900 via-navy-800 to-navy-950 text-white rounded-2xl p-5 space-y-4 shadow-lg">
                 <div>
                   <p className="text-xs text-white/70 font-medium">
                     {member ? member.handle : 'Guest Reader'}
@@ -672,6 +652,16 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'about' && <AboutView />}
+
+        {activeTab === 'roadmap' && <RoadmapView />}
+
+        {activeTab === 'impacts' && <ImpactsView />}
+
+        {activeTab === 'gallery' && <GalleryView />}
+
+        {activeTab === 'join' && <JoinView />}
+
         {activeTab === 'admin' && (
           <AdminView
             adminToken={adminToken}
@@ -697,13 +687,14 @@ export default function App() {
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-border-hairline"
         aria-label="Primary navigation"
       >
-        <div className="grid grid-cols-4 h-14">
+        <div className="grid grid-cols-5 h-14">
           {(
             [
               { id: 'feed', label: 'Feed', icon: Flame },
+              { id: 'about', label: 'About', icon: Info },
+              { id: 'gallery', label: 'Gallery', icon: Image },
               { id: 'rewards', label: 'Rewards', icon: Gift },
-              { id: 'referrals', label: 'Share', icon: Share2 },
-              { id: 'admin', label: 'Admin', icon: ShieldCheck },
+              { id: 'join', label: 'Join', icon: Users },
             ] as const
           ).map((item) => {
             const Icon = item.icon;

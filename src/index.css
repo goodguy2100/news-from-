@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 @theme {
-  --color-navy-950: #09172b;
-  --color-navy-900: #0f2342;
-  --color-navy-800: #17325c;
-  --color-navy-700: #23467d;
-  --color-navy-100: #e7eef7;
-  --color-navy-50: #f4f7fb;
+  --color-navy-950: #1e3a8a;
+  --color-navy-900: #1d4ed8;
+  --color-navy-800: #2563eb;
+  --color-navy-700: #3b82f6;
+  --color-navy-100: #dbeafe;
+  --color-navy-50: #eff6ff;
 
   --color-accent-orange: #ea580c;
   --color-accent-orange-hover: #c2410c;
@@ -16,9 +16,9 @@
   --color-surface-card: #ffffff;
   --color-border-hairline: #dce4f0;
 
-  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-sans: "DM Sans", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
 @layer base {
@@ -33,6 +33,8 @@
   body {
     min-height: 100vh;
     background-color: var(--color-surface-canvas);
+    background-image: radial-gradient(1100px 520px at 50% -12%, #e6eefc 0%, rgba(230,238,252,0) 62%);
+    background-repeat: no-repeat;
     color: var(--color-navy-900);
   }
 
@@ -57,4 +59,15 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+
+::selection {
+  background: var(--color-accent-orange);
+  color: #fff;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c7d4e6 transparent;
 }
