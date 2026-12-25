@@ -46,7 +46,11 @@ async function startServer() {
   // --- Member Auth ---
 
   app.post('/api/auth/signup', (req: Request, res: Response) => {
-    const result = forumStore.signup(req.body?.phone, req.body?.password, req.body?.deviceId);
+    const result = forumStore.signup(req.body?.phone, req.body?.password, req.body?.deviceId, {
+      firstName: req.body?.firstName,
+      lastName: req.body?.lastName,
+      ward: req.body?.ward,
+    });
     if (!result.ok) {
       res.status(400).json({ error: result.error });
       return;
@@ -61,6 +65,24 @@ async function startServer() {
       return;
     }
     res.json({ token: result.token, member: result.member });
+  });
+
+  app.post('/api/auth/reset', (req: Request, res: Response) => {
+    const result = forumStore.resetAccount(req.body?.phone, req.body?.password, req.body?.deviceId);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.json({ token: result.token, member: result.member });
+  });
+
+  app.post('/api/needs', (req: Request, res: Response) => {
+    const result = forumStore.addNeed(req.body ?? {});
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.status(201).json({ ok: true });
   });
 
   app.get('/api/auth/me', (req: Request, res: Response) => {
@@ -248,6 +270,13 @@ async function startServer() {
   });
 
   app.post('/api/admin/setup', (req: Request, res: Response) => {
+    // Online, the first visitor must not be able to claim the admin panel: set ADMIN_PASSCODE instead.
+    const from = req.socket.remoteAddress ?? '';
+    const isThisComputer = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(from) && !req.headers['x-forwarded-for'];
+    if (!isThisComputer) {
+      res.status(403).json({ error: 'Set ADMIN_PASSCODE in the hosting settings, then sign in with it here.' });
+      return;
+    }
     const result = forumStore.setupAdminPassword(req.body?.password);
     if (!result.ok) {
       res.status(400).json({ error: result.error });
@@ -276,6 +305,27 @@ async function startServer() {
       return;
     }
     res.json(forumStore.getAdminOverview());
+  });
+
+  app.get('/api/admin/people', (req: Request, res: Response) => {
+    if (!forumStore.verifyAdminToken(getBearerToken(req))) {
+      res.status(401).json({ error: 'Admin sign-in required.' });
+      return;
+    }
+    res.json(forumStore.getAdminPeople());
+  });
+
+  app.post('/api/admin/members/:id/allow-reset', (req: Request, res: Response) => {
+    if (!forumStore.verifyAdminToken(getBearerToken(req))) {
+      res.status(401).json({ error: 'Admin sign-in required.' });
+      return;
+    }
+    const result = forumStore.allowReset(req.params.id);
+    if (!result.ok) {
+      res.status(404).json({ error: result.error });
+      return;
+    }
+    res.json(result);
   });
 
   app.post('/api/admin/claims/:id/resolve', (req: Request, res: Response) => {

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   AdminClaimSummary,
+  AdminMember,
   AdminOverviewResponse,
   ClaimStatus,
   CommentItem,
@@ -9,7 +10,11 @@ import {
   LedgerEntry,
   LedgerReason,
   MemberProfile,
+  NEED_STATUSES,
+  NeedAnswer,
+  NeedSummary,
   POINT_RULES,
+  PROBLEMS,
   PostCategory,
   PostItem,
   REWARD_TIERS,
@@ -17,6 +22,7 @@ import {
   RewardClaim,
   ShareLinkRecord,
   ShareMode,
+  WARDS,
 } from '../src/types.ts';
 import {
   constantTimeStringEqual,
@@ -38,6 +44,10 @@ import { createSeedComments, createSeedPosts } from './seed.ts';
 interface StoredMember {
   id: string;
   phone: string;
+  firstName?: string;
+  lastName?: string;
+  ward?: string;
+  resetAllowedUntil?: string;
   passwordHash: string;
   handle: string;
   refCode: string;
@@ -76,6 +86,7 @@ interface DatabaseSchema {
   referralClicks: Array<ReferralClickRecord & { dedupeKey: string }>;
   ledger: LedgerEntry[];
   claims: RewardClaim[];
+  needs: Array<NeedAnswer & { deviceHash: string }>;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -99,6 +110,7 @@ function createInitialDb(): DatabaseSchema {
     referralClicks: [],
     ledger: [],
     claims: [],
+    needs: [],
   };
 }
 
@@ -140,6 +152,7 @@ class ForumStore {
         referralClicks: Array.isArray(parsed.referralClicks) ? parsed.referralClicks : [],
         ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
         claims: Array.isArray(parsed.claims) ? parsed.claims : [],
+        needs: Array.isArray(parsed.needs) ? parsed.needs : [],
       };
     } catch {
       const fresh = createInitialDb();
@@ -245,7 +258,17 @@ class ForumStore {
     rawPhone: string,
     rawPassword: string,
     rawDeviceId: unknown,
+    details: { firstName?: unknown; lastName?: unknown; ward?: unknown } = {},
   ): { ok: true; token: string; member: MemberProfile } | { ok: false; error: string } {
+    const firstName = sanitizeText(details.firstName, 40);
+    const lastName = sanitizeText(details.lastName, 40);
+    if (!firstName || !lastName) {
+      return { ok: false, error: 'Enter your first and last name.' };
+    }
+    const ward = String(details.ward ?? '');
+    if (!WARDS.includes(ward)) {
+      return { ok: false, error: 'Choose where you are from.' };
+    }
     const phone = normalizePhone(rawPhone);
     if (!phone) {
       return { ok: false, error: 'Enter a valid phone number (7 to 15 digits).' };
@@ -267,6 +290,9 @@ class ForumStore {
     const member: StoredMember = {
       id: generateId('mem'),
       phone,
+      firstName,
+      lastName,
+      ward,
       passwordHash: hashPassword(password),
       handle: memberHandleFromPhone(phone),
       refCode,
@@ -315,6 +341,113 @@ class ForumStore {
     const token = this.issueSession('member', member.id);
     this.persist();
     return { ok: true, token, member: this.toMemberProfile(member) };
+  }
+
+  // No SMS here, so a forgotten password means starting afresh with zero points. It only works on a phone
+  // that has used the account, or after the admin allows it: a phone number alone must not wipe an account.
+  public resetAccount(
+    rawPhone: string,
+    rawPassword: string,
+    rawDeviceId: unknown,
+  ): { ok: true; token: string; member: MemberProfile } | { ok: false; error: string } {
+    const phone = normalizePhone(rawPhone);
+    const password = String(rawPassword || '');
+    if (!phone) return { ok: false, error: 'Enter a valid phone number.' };
+    if (password.length < 4 || password.length > 72) {
+      return { ok: false, error: 'Create a password between 4 and 72 characters.' };
+    }
+    const deviceId = sanitizeDeviceId(rawDeviceId);
+    const member = this.db.members.find((m) => m.phone === phone);
+    const allowedByAdmin = Boolean(member?.resetAllowedUntil && Date.parse(member.resetAllowedUntil) > Date.now());
+    const knownDevice = Boolean(member && deviceId && member.knownDeviceHashes.includes(hashDeviceId(deviceId)));
+    if (!member || (!allowedByAdmin && !knownDevice)) {
+      return {
+        ok: false,
+        error: 'We could not reset it from this phone. Use the phone you signed up with, or ask the team to allow a reset.',
+      };
+    }
+    if (member.pointsBalance > 0) {
+      this.appendLedger(member, 'reset', -member.pointsBalance, 'Account started afresh after a forgotten password');
+    }
+    member.likeCycleProgress = 0;
+    member.passwordHash = hashPassword(password);
+    delete member.resetAllowedUntil;
+    this.db.sessions = this.db.sessions.filter((s) => s.memberId !== member.id);
+    this.recordDevice(member, rawDeviceId);
+    const token = this.issueSession('member', member.id);
+    this.persist();
+    return { ok: true, token, member: this.toMemberProfile(member) };
+  }
+
+  public allowReset(memberId: string): { ok: true } | { ok: false; error: string } {
+    const member = this.db.members.find((m) => m.id === memberId);
+    if (!member) return { ok: false, error: 'Member not found.' };
+    member.resetAllowedUntil = new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString();
+    this.persist();
+    return { ok: true };
+  }
+
+  // --- Ward needs ---
+
+  public addNeed(input: Record<string, unknown>): { ok: true } | { ok: false; error: string } {
+    const ward = String(input.ward ?? '');
+    const problem = String(input.problem ?? '');
+    const status = String(input.status ?? '');
+    if (!WARDS.includes(ward) || !PROBLEMS.includes(problem) || !NEED_STATUSES.includes(status)) {
+      return { ok: false, error: 'Please answer all three questions.' };
+    }
+    const deviceId = sanitizeDeviceId(input.deviceId);
+    if (!deviceId) return { ok: false, error: 'Could not send from this browser. Please try another one.' };
+    const deviceHash = hashDeviceId(deviceId);
+    const dayAgo = Date.now() - 1000 * 60 * 60 * 24;
+    if (this.db.needs.filter((n) => n.deviceHash === deviceHash && Date.parse(n.createdAt) > dayAgo).length >= 5) {
+      return { ok: false, error: 'You have sent 5 answers today. Please come back tomorrow.' };
+    }
+    this.db.needs.unshift({
+      id: generateId('need'),
+      ward,
+      problem,
+      status,
+      details: sanitizeText(input.details, 300),
+      promised: sanitizeText(input.promised, 300),
+      createdAt: new Date().toISOString(),
+      deviceHash,
+    });
+    this.persist();
+    return { ok: true };
+  }
+
+  public getAdminPeople(): { summary: NeedSummary[]; answers: NeedAnswer[]; members: AdminMember[] } {
+    const groups = new Map<string, NeedSummary & { devices: Set<string> }>();
+    // Newest first, so each phone's latest answer is the one counted.
+    for (const n of this.db.needs) {
+      const key = `${n.ward}|${n.problem}`;
+      const g = groups.get(key) ?? {
+        ward: n.ward, problem: n.problem, people: 0, notDone: 0, latest: '', latestAt: n.createdAt, devices: new Set<string>(),
+      };
+      groups.set(key, g);
+      if (!g.latest && (n.details || n.promised)) {
+        g.latest = n.details || n.promised;
+        g.latestAt = n.createdAt;
+      }
+      if (g.devices.has(n.deviceHash)) continue;
+      g.devices.add(n.deviceHash);
+      g.people += 1;
+      if (n.status === 'Nothing' || n.status === 'Promised, not done') g.notDone += 1;
+    }
+    return {
+      summary: [...groups.values()].map(({ devices: _devices, ...rest }) => rest).sort((a, b) => b.people - a.people),
+      answers: this.db.needs.map(({ deviceHash: _hash, ...rest }) => rest),
+      members: this.db.members.map((m) => ({
+        id: m.id,
+        name: [m.firstName, m.lastName].filter(Boolean).join(' '),
+        phone: m.phone,
+        ward: m.ward ?? '',
+        points: m.pointsBalance,
+        resetAllowed: Boolean(m.resetAllowedUntil && Date.parse(m.resetAllowedUntil) > Date.now()),
+        createdAt: m.createdAt,
+      })),
+    };
   }
 
   public getMemberByToken(token: string | undefined): StoredMember | null {

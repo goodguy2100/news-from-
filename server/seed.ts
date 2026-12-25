@@ -17,7 +17,7 @@ export function createSeedPosts(): PostItem[] {
       isPinned: true,
       title: 'Welcome to BOB CEO FORUM: Earn airtime and data bundles for sharing & feedback',
       body:
-        'You can read everything on BOB CEO FORUM without an account. When you are ready to collect points, sign up in seconds with just your phone number and a password — no name or OTP needed.\n\nNew members receive 3 starting points right away. Every 5 posts you like earns +3 points, comments earn +1 point, sharing earns +2 points, and every unique friend who opens your share link from a different device earns +1 point. Redeem from 40 points for bundles or 60 points for 50 shillings airtime.',
+        'You can read everything on BOB CEO FORUM without an account. When you are ready to collect points, sign up in less than a minute with your name, ward, phone number and a password.\n\nNew members receive 3 starting points right away. Every 5 posts you like earns +3 points, comments earn +1 point, sharing earns +2 points, and every unique friend who opens your share link from a different device earns +1 point. Redeem from 40 points for bundles or 60 points for 50 shillings airtime.',
       imageUrl: '/src/assets/images/bob_hero_forum_1797627092346.jpg',
       imageAlt: 'Members collaborating at the sunlit BOB CEO FORUM community hub',
       likesCount: 48,

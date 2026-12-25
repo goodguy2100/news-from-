@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Lock, CheckCircle2, RotateCcw, Pin, Trash2, LogOut, Shield, Plus } from 'lucide-react';
 import { apiRequest } from '../lib/api.ts';
 import { categoryLabel, formatDateTime } from '../lib/format.ts';
+import { AdminPeople } from './AdminPeople.tsx';
 import { AdminClaimSummary, AdminOverviewResponse, ClaimStatus } from '../types.ts';
 
 interface AdminViewProps {
@@ -33,7 +34,7 @@ export function AdminView({
   const [activeClaimId, setActiveClaimId] = useState<string | null>(null);
   const [resolutionNote, setResolutionNote] = useState('');
   const [resolving, setResolving] = useState(false);
-  const [section, setSection] = useState<'payouts' | 'posts' | 'clicks'>('payouts');
+  const [section, setSection] = useState<'needs' | 'members' | 'payouts' | 'posts' | 'clicks'>('needs');
 
   const checkStatus = useCallback(async () => {
     setStatusLoading(true);
@@ -305,7 +306,7 @@ export function AdminView({
 
       {/* Section Switcher */}
       <div className="flex flex-wrap items-center gap-1 p-1 bg-white border border-border-hairline rounded-xl w-fit">
-        {(['payouts', 'posts', 'clicks'] as const).map((tab) => (
+        {(['needs', 'members', 'payouts', 'posts', 'clicks'] as const).map((tab) => (
           <button
             key={tab}
             type="button"
@@ -314,10 +315,14 @@ export function AdminView({
               section === tab ? 'bg-navy-900 text-white' : 'text-slate-600 hover:text-navy-900'
             }`}
           >
-            {tab === 'payouts' ? 'Payout Queue' : tab === 'posts' ? 'Manage Posts' : 'Click Audit'}
+            {tab === 'needs' ? 'Ward Needs' : tab === 'members' ? 'Members' : tab === 'payouts' ? 'Payout Queue' : tab === 'posts' ? 'Manage Posts' : 'Click Audit'}
           </button>
         ))}
       </div>
+
+      {(section === 'needs' || section === 'members') && (
+        <AdminPeople section={section} adminToken={adminToken} onNotify={onNotify} />
+      )}
 
       {/* Payout Queue */}
       {section === 'payouts' && (

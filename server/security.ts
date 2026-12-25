@@ -1,6 +1,23 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const DEVICE_HASH_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+// Kept on disk so a member's own phone is still recognised after a restart.
+function loadDeviceSecret(): string {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  const file = path.resolve(process.cwd(), 'data', 'device-secret');
+  try {
+    if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
+    const secret = crypto.randomBytes(32).toString('hex');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, secret, { mode: 0o600 });
+    return secret;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+
+const DEVICE_HASH_SECRET = loadDeviceSecret();
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');

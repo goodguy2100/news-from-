@@ -1,11 +1,12 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { X, ArrowRight, ShieldCheck } from 'lucide-react';
 import { apiRequest, getOrCreateDeviceId } from '../lib/api.ts';
-import { MemberProfile, POINT_RULES } from '../types.ts';
+import { MemberProfile, POINT_RULES, WARDS } from '../types.ts';
 
 interface AuthModalProps {
   open: boolean;
   initialMode?: 'signup' | 'login';
+  initialWard?: string;
   reasonMessage?: string;
   onClose: () => void;
   onAuthenticated: (token: string, member: MemberProfile, isNewSignup: boolean) => void;
@@ -14,15 +15,23 @@ interface AuthModalProps {
 export function AuthModal({
   open,
   initialMode = 'signup',
+  initialWard = '',
   reasonMessage,
   onClose,
   onAuthenticated,
 }: AuthModalProps) {
-  const [mode, setMode] = useState<'signup' | 'login'>(initialMode);
+  const [mode, setMode] = useState<'signup' | 'login' | 'reset'>(initialMode);
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [ward, setWard] = useState(initialWard);
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (open && initialWard) setWard(initialWard);
+  }, [open, initialWard]);
 
   if (!open) return null;
 
@@ -32,14 +41,15 @@ export function AuthModal({
     setSubmitting(true);
     try {
       const deviceId = getOrCreateDeviceId();
-      const endpoint = mode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
+      const endpoint = `/api/auth/${mode}`;
       const data = await apiRequest<{ token: string; member: MemberProfile }>(endpoint, {
         method: 'POST',
-        body: { phone, password, deviceId },
+        body: mode === 'signup' ? { firstName, lastName, ward, phone, password, deviceId } : { phone, password, deviceId },
       });
       onAuthenticated(data.token, data.member, mode === 'signup');
       setPhone('');
       setPassword('');
+      setMode('login');
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to continue. Please try again.');
@@ -58,17 +68,19 @@ export function AuthModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl border border-border-hairline shadow-xl overflow-hidden">
+      <div className="w-full sm:max-w-md max-h-[100dvh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-2xl border border-border-hairline shadow-xl">
         <div className="bg-navy-900 px-6 pt-5 pb-5 text-white">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 id="auth-modal-title" className="text-xl font-bold tracking-tight text-white">
-                {mode === 'signup' ? 'Join BOB CEO FORUM' : 'Welcome back'}
+                {mode === 'signup' ? 'Join BOB CEO FORUM' : mode === 'reset' ? 'Start afresh' : 'Welcome back'}
               </h2>
               <p className="text-sm text-white/80 mt-1">
                 {mode === 'signup'
-                  ? `Just your phone number and password. Start with ${POINT_RULES.SIGNUP_BONUS} points.`
-                  : 'Log in quickly with your phone number to check your points.'}
+                  ? `It takes less than a minute. Start with ${POINT_RULES.SIGNUP_BONUS} points.`
+                  : mode === 'reset'
+                    ? 'Choose a new password for your phone number.'
+                    : 'Log in quickly with your phone number to check your points.'}
               </p>
             </div>
             <button
@@ -114,7 +126,7 @@ export function AuthModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {reasonMessage && (
+          {reasonMessage && mode === 'signup' && (
             <p className="text-sm text-navy-900 bg-accent-orange-soft border border-accent-orange/25 rounded-lg px-3.5 py-2.5">
               {reasonMessage}
             </p>
@@ -124,13 +136,41 @@ export function AuthModal({
             <div className="flex items-start gap-2.5 text-sm text-navy-800 bg-navy-50 rounded-lg px-3.5 py-2.5 border border-border-hairline">
               <ShieldCheck className="w-4 h-4 text-accent-orange shrink-0 mt-0.5" />
               <span>
-                No name or OTP required. You get{' '}
+                Your name and phone number are only seen by Bob's team. You get{' '}
                 <strong className="font-mono tabular-nums text-navy-900">
                   +{POINT_RULES.SIGNUP_BONUS} points
                 </strong>{' '}
                 immediately on sign up.
               </span>
             </div>
+          )}
+
+          {mode === 'reset' && (
+            <p className="text-sm text-navy-900 bg-accent-orange-soft border border-accent-orange/25 rounded-lg px-3.5 py-2.5">
+              We can't recover your old password. Starting afresh sets your points back to zero. Use the phone you signed up with.
+            </p>
+          )}
+
+          {mode === 'signup' && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label htmlFor="auth-first" className="block text-sm font-medium text-navy-900">First name</label>
+                  <input id="auth-first" autoComplete="given-name" required maxLength={40} value={firstName} onChange={(e) => setFirstName(e.target.value)} className="w-full min-h-[44px] px-3.5 rounded-lg border border-border-hairline bg-white text-navy-900 text-sm focus:border-accent-orange focus:outline-none" />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="auth-last" className="block text-sm font-medium text-navy-900">Last name</label>
+                  <input id="auth-last" autoComplete="family-name" required maxLength={40} value={lastName} onChange={(e) => setLastName(e.target.value)} className="w-full min-h-[44px] px-3.5 rounded-lg border border-border-hairline bg-white text-navy-900 text-sm focus:border-accent-orange focus:outline-none" />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="auth-ward" className="block text-sm font-medium text-navy-900">Where are you from?</label>
+                <select id="auth-ward" required value={ward} onChange={(e) => setWard(e.target.value)} className="w-full min-h-[44px] px-3.5 rounded-lg border border-border-hairline bg-white text-navy-900 text-sm focus:border-accent-orange focus:outline-none">
+                  <option value="">Choose your ward</option>
+                  {WARDS.map((w) => <option key={w} value={w}>{w}</option>)}
+                </select>
+              </div>
+            </>
           )}
 
           <div className="space-y-1.5">
@@ -152,15 +192,15 @@ export function AuthModal({
 
           <div className="space-y-1.5">
             <label htmlFor="auth-password" className="block text-sm font-medium text-navy-900">
-              {mode === 'signup' ? 'Create a simple password' : 'Password'}
+              {mode === 'signup' ? 'Create a simple password' : mode === 'reset' ? 'New password' : 'Password'}
             </label>
             <input
               id="auth-password"
               type="password"
-              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               required
-              minLength={mode === 'signup' ? 4 : 1}
-              placeholder={mode === 'signup' ? 'At least 4 characters' : 'Enter your password'}
+              minLength={mode === 'login' ? 1 : 4}
+              placeholder={mode === 'login' ? 'Enter your password' : 'At least 4 characters'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full min-h-[44px] px-3.5 rounded-lg border border-border-hairline bg-white text-navy-900 text-sm placeholder:text-slate-400 focus:border-accent-orange focus:outline-none"
@@ -183,14 +223,28 @@ export function AuthModal({
                 ? 'Please wait...'
                 : mode === 'signup'
                   ? `Sign Up & Get +${POINT_RULES.SIGNUP_BONUS} Points`
-                  : 'Log In to My Account'}
+                  : mode === 'reset'
+                    ? 'Reset and start afresh'
+                    : 'Log In to My Account'}
             </span>
             {!submitting && <ArrowRight className="w-4 h-4" />}
           </button>
 
-          <p className="text-xs text-slate-500 text-center">
-            Email password recovery is coming in a future update. Keep your phone number and password handy.
-          </p>
+          {mode === 'signup' ? (
+            <p className="text-xs text-slate-500 text-center">Keep your password safe. We can't send it to you if you forget it.</p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setMode(mode === 'reset' ? 'login' : 'reset');
+                setPassword('');
+                setError('');
+              }}
+              className="w-full min-h-[40px] text-sm font-semibold text-navy-900 underline cursor-pointer"
+            >
+              {mode === 'reset' ? 'Back to log in' : 'Forgot your password?'}
+            </button>
+          )}
         </form>
       </div>
     </div>

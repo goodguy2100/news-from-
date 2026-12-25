@@ -1,4 +1,8 @@
 node_modules/
+# Members' phone numbers and answers. Never commit this folder.
+data/
+# Made by npm run build
+server.js
 build/
 dist/
 coverage/

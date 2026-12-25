@@ -13,7 +13,8 @@ export type LedgerReason =
   | 'share'
   | 'referral_click'
   | 'redemption'
-  | 'refund';
+  | 'refund'
+  | 'reset';
 
 export interface ForumChannel {
   id: string;
@@ -184,6 +185,44 @@ export interface AdminOverviewResponse {
     sharesCount: number;
     createdAt: string;
   }>;
+}
+
+// Edit this list if Bob's area changes.
+export const WARDS = [
+  'Railways', 'Migosi', 'Shaurimoyo Kaloleni', 'Market Milimani', 'Kondele', 'Nyalenda B', 'Other area',
+];
+export const PROBLEMS = [
+  'Water', 'Roads', 'Street lights', 'Drainage', 'Rubbish', 'Jobs', 'Schools', 'Health', 'Security', 'Market', 'Other',
+];
+export const NEED_STATUSES = ['Nothing', 'Promised, not done', 'Partly done', 'Done, but not working well'];
+
+export interface NeedAnswer {
+  id: string;
+  ward: string;
+  problem: string;
+  details: string;
+  status: string;
+  promised: string;
+  createdAt: string;
+}
+
+export interface NeedSummary {
+  ward: string;
+  problem: string;
+  people: number;
+  notDone: number;
+  latest: string;
+  latestAt: string;
+}
+
+export interface AdminMember {
+  id: string;
+  name: string;
+  phone: string;
+  ward: string;
+  points: number;
+  resetAllowed: boolean;
+  createdAt: string;
 }
 
 export const POINT_RULES = {

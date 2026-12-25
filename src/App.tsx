@@ -12,6 +12,7 @@ import {
   Info,
   Image,
   Users,
+  MapPin,
 } from 'lucide-react';
 import { apiRequest, getOrCreateDeviceId } from './lib/api.ts';
 import {
@@ -32,8 +33,9 @@ import { RoadmapView } from './components/RoadmapView.tsx';
 import { ImpactsView } from './components/ImpactsView.tsx';
 import { GalleryView } from './components/GalleryView.tsx';
 import { JoinView } from './components/JoinView.tsx';
+import { WardNeedsView } from './components/WardNeedsView.tsx';
 
-type AppTab = 'feed' | 'about' | 'roadmap' | 'impacts' | 'gallery' | 'join' | 'rewards' | 'referrals' | 'admin';
+type AppTab = 'feed' | 'needs' | 'about' | 'roadmap' | 'impacts' | 'gallery' | 'join' | 'rewards' | 'referrals' | 'admin';
 
 interface ToastMessage {
   id: number;
@@ -70,6 +72,7 @@ export default function App() {
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authReason, setAuthReason] = useState('');
+  const [signupWard, setSignupWard] = useState('');
   const [sharePost, setSharePost] = useState<PostItem | null>(null);
   const [newPostOpen, setNewPostOpen] = useState(false);
   const [postsVersion, setPostsVersion] = useState(0);
@@ -323,6 +326,7 @@ export default function App() {
             {(
               [
                 { id: 'feed', label: 'Feed' },
+                { id: 'needs', label: 'Your Ward' },
                 { id: 'about', label: 'About' },
                 { id: 'roadmap', label: 'Roadmap' },
                 { id: 'impacts', label: 'Impacts' },
@@ -652,6 +656,16 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'needs' && (
+          <WardNeedsView
+            isSignedIn={Boolean(member)}
+            onSignUp={(ward) => {
+              setSignupWard(ward);
+              promptAuth('Almost done. Add your details to create your account.');
+            }}
+          />
+        )}
+
         {activeTab === 'about' && <AboutView />}
 
         {activeTab === 'roadmap' && <RoadmapView />}
@@ -687,10 +701,11 @@ export default function App() {
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-border-hairline"
         aria-label="Primary navigation"
       >
-        <div className="grid grid-cols-5 h-14">
+        <div className="grid grid-cols-6 h-14">
           {(
             [
               { id: 'feed', label: 'Feed', icon: Flame },
+              { id: 'needs', label: 'Your Ward', icon: MapPin },
               { id: 'about', label: 'About', icon: Info },
               { id: 'gallery', label: 'Gallery', icon: Image },
               { id: 'rewards', label: 'Rewards', icon: Gift },
@@ -771,7 +786,7 @@ export default function App() {
             </div>
 
             <p className="text-xs text-slate-500">
-              Optional email recovery will appear here in a future update.
+              Forgot your password? You can start afresh from this phone, but your points go back to zero.
             </p>
 
             <button
@@ -788,6 +803,7 @@ export default function App() {
 
       {/* Modals */}
       <AuthModal
+        initialWard={signupWard}
         open={authModalOpen}
         reasonMessage={authReason}
         onClose={() => setAuthModalOpen(false)}
