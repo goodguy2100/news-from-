@@ -4,7 +4,7 @@ export type ShareMode = 'direct' | 'public';
 
 export type ClaimStatus = 'pending' | 'sent' | 'declined';
 
-export type ClickOutcome = 'credited' | 'self_blocked' | 'duplicate_blocked';
+export type ClickOutcome = 'credited' | 'self_blocked' | 'duplicate_blocked' | 'limit_reached';
 
 export type LedgerReason =
   | 'signup'
@@ -233,6 +233,7 @@ export const POINT_RULES = {
   MAX_COMMENT_WORDS: 100,
   SHARE_POINTS: 2,
   REFERRAL_CLICK_POINTS: 1,
+  MAX_CLICK_POINTS_PER_DAY: 5,
 } as const;
 
 export const FORUM_CHANNELS: ForumChannel[] = [

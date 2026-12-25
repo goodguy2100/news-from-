@@ -33,13 +33,38 @@ function getSafeOrigin(req: Request): string {
 
 async function startServer() {
   const app = express();
-  app.set('trust proxy', true);
+  // One proxy, the host's own. Trusting more would let visitors fake their address.
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(express.json({ limit: '100kb' }));
 
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  // Slows down password guessing: 10 wrong tries for a phone (or 30 from one address) locks it for 15 minutes.
+  const wrongTries = new Map<string, { count: number; until: number }>();
+  app.use(['/api/auth/login', '/api/auth/reset', '/api/admin/login'], (req: Request, res: Response, next: NextFunction) => {
+    const now = Date.now();
+    for (const [key, entry] of wrongTries) if (entry.until < now) wrongTries.delete(key);
+    const phone = String(req.body?.phone ?? '').replace(/\D/g, '').slice(-9);
+    const limits: Array<[string, number]> = [[`ip:${req.ip}`, 30]];
+    if (phone) limits.push([`phone:${phone}`, 10]);
+    if (req.baseUrl === '/api/admin/login') limits.push([`admin:${req.ip}`, 10]);
+    if (limits.some(([key, max]) => (wrongTries.get(key)?.count ?? 0) >= max)) {
+      res.status(429).json({ error: 'Too many wrong tries. Please wait 15 minutes.' });
+      return;
+    }
+    res.on('finish', () => {
+      if (res.statusCode < 400) return;
+      for (const [key] of limits) {
+        const entry = wrongTries.get(key) ?? { count: 0, until: now + 1000 * 60 * 15 };
+        entry.count += 1;
+        wrongTries.set(key, entry);
+      }
+    });
     next();
   });
 

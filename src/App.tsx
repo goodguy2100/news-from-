@@ -624,14 +624,14 @@ export default function App() {
                     </span>
                   </li>
                   <li className="flex items-center justify-between gap-2">
-                    <span>Unique friend click</span>
+                    <span>Friend click (max {POINT_RULES.MAX_CLICK_POINTS_PER_DAY} a day)</span>
                     <span className="font-mono text-xs font-semibold text-accent-orange tabular-nums">
                       +{POINT_RULES.REFERRAL_CLICK_POINTS} pt
                     </span>
                   </li>
                 </ul>
                 <p className="text-xs text-slate-500 pt-2 border-t border-border-hairline">
-                  Redeem from 40 pts for data bundles or 60 pts for 50 shillings airtime.
+                  Redeem from 40 pts for data bundles or 100 pts for 50 shillings airtime.
                 </p>
               </div>
             </aside>

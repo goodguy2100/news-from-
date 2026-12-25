@@ -160,7 +160,7 @@ export function RewardsView({
             <p className="text-sm text-slate-600">Select airtime or data bundles when you reach the threshold.</p>
           </div>
           <p className="text-xs text-slate-500 tabular-nums">
-            60 pts = 50 shillings airtime · Bundles start at 40 pts
+            100 pts = 50 shillings airtime · Bundles start at 40 pts
           </p>
         </div>
 

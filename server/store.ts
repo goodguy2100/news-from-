@@ -5,6 +5,7 @@ import {
   AdminMember,
   AdminOverviewResponse,
   ClaimStatus,
+  ClickOutcome,
   CommentItem,
   FORUM_CHANNELS,
   LedgerEntry,
@@ -39,7 +40,7 @@ import {
   sanitizeText,
   verifyPassword,
 } from './security.ts';
-import { createSeedComments, createSeedPosts } from './seed.ts';
+import { createSeedPosts } from './seed.ts';
 
 interface StoredMember {
   id: string;
@@ -103,7 +104,7 @@ function createInitialDb(): DatabaseSchema {
     members: [],
     sessions: [],
     posts: createSeedPosts(),
-    comments: createSeedComments(),
+    comments: [],
     likes: [],
     pollVotes: [],
     shareLinks: [],
@@ -900,7 +901,7 @@ class ForumStore {
     deviceId: unknown;
   }): {
     ok: boolean;
-    outcome?: 'credited' | 'self_blocked' | 'duplicate_blocked';
+    outcome?: ClickOutcome;
     postTitle?: string;
     pointsAwarded: number;
     sharerHandle?: string;
@@ -932,13 +933,20 @@ class ForumStore {
     const deviceHash = hashDeviceId(deviceId);
     const dedupeKey = `${refCode}::${postId}::${deviceHash}`;
 
-    let outcome: 'credited' | 'self_blocked' | 'duplicate_blocked' = 'credited';
+    let outcome: ClickOutcome = 'credited';
     let pointsAwarded = 0;
 
     if (owner.knownDeviceHashes.includes(deviceHash)) {
       outcome = 'self_blocked';
     } else if (this.db.referralClicks.some((c) => c.dedupeKey === dedupeKey)) {
       outcome = 'duplicate_blocked';
+    } else if (
+      // Anyone can invent new devices, so a daily limit keeps fake clicks from being worth much.
+      this.db.referralClicks.filter(
+        (c) => c.ownerMemberId === owner.id && c.pointsAwarded > 0 && Date.parse(c.createdAt) > Date.now() - 1000 * 60 * 60 * 24,
+      ).length >= POINT_RULES.MAX_CLICK_POINTS_PER_DAY
+    ) {
+      outcome = 'limit_reached';
     } else {
       outcome = 'credited';
       pointsAwarded = POINT_RULES.REFERRAL_CLICK_POINTS;

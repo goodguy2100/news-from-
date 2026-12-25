@@ -554,6 +554,8 @@ export function AdminView({
                           <span className="text-accent-orange">Credited (+1 pt)</span>
                         ) : click.outcome === 'self_blocked' ? (
                           <span className="text-slate-500">Self-click blocked</span>
+                        ) : click.outcome === 'limit_reached' ? (
+                          <span className="text-slate-500">Daily limit reached</span>
                         ) : (
                           <span className="text-slate-500">Duplicate blocked</span>
                         )}
