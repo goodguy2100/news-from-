@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import {
   AdminClaimSummary,
   AdminMember,
@@ -41,6 +39,7 @@ import {
   verifyPassword,
 } from './security.ts';
 import { createSeedPosts } from './seed.ts';
+import { readFile, writeFile } from './storage.ts';
 
 interface StoredMember {
   id: string;
@@ -90,8 +89,7 @@ interface DatabaseSchema {
   needs: Array<NeedAnswer & { deviceHash: string }>;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DB_PATH = path.join(DATA_DIR, 'bob-ceo-forum.json');
+const DB_FILE = 'bob-ceo-forum.json';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days
 
 function createInitialDb(): DatabaseSchema {
@@ -120,55 +118,77 @@ class ForumStore {
 
   constructor() {
     this.db = this.load();
+    this.removeMadeUpActivity();
     this.pruneExpiredSessions();
   }
 
+  // Forget what is in memory and read the saved file again.
+  public reload(): void {
+    this.db = this.load();
+  }
+
   private load(): DatabaseSchema {
-    try {
-      if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
-      }
-      if (!fs.existsSync(DB_PATH)) {
-        const fresh = createInitialDb();
-        this.persist(fresh);
-        return fresh;
-      }
-      const raw = fs.readFileSync(DB_PATH, 'utf8');
-      const parsed = JSON.parse(raw) as Partial<DatabaseSchema>;
-      const fresh = createInitialDb();
-      return {
-        ...fresh,
-        ...parsed,
-        admin: {
-          passwordHash: parsed.admin?.passwordHash ?? null,
-          claimedAt: parsed.admin?.claimedAt ?? null,
-        },
-        members: Array.isArray(parsed.members) ? parsed.members : [],
-        sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
-        posts: Array.isArray(parsed.posts) && parsed.posts.length > 0 ? parsed.posts : fresh.posts,
-        comments: Array.isArray(parsed.comments) ? parsed.comments : fresh.comments,
-        likes: Array.isArray(parsed.likes) ? parsed.likes : [],
-        pollVotes: Array.isArray(parsed.pollVotes) ? parsed.pollVotes : [],
-        shareLinks: Array.isArray(parsed.shareLinks) ? parsed.shareLinks : [],
-        referralClicks: Array.isArray(parsed.referralClicks) ? parsed.referralClicks : [],
-        ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
-        claims: Array.isArray(parsed.claims) ? parsed.claims : [],
-        needs: Array.isArray(parsed.needs) ? parsed.needs : [],
-      };
-    } catch {
+    const raw = readFile(DB_FILE);
+    if (raw === null) {
       const fresh = createInitialDb();
       this.persist(fresh);
       return fresh;
     }
+    // If the saved file is damaged this stops the site, so it never replaces real members with an empty list.
+    const parsed = JSON.parse(raw) as Partial<DatabaseSchema>;
+    const fresh = createInitialDb();
+    return {
+      ...fresh,
+      ...parsed,
+      admin: {
+        passwordHash: parsed.admin?.passwordHash ?? null,
+        claimedAt: parsed.admin?.claimedAt ?? null,
+      },
+      members: Array.isArray(parsed.members) ? parsed.members : [],
+      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+      posts: Array.isArray(parsed.posts) && parsed.posts.length > 0 ? parsed.posts : fresh.posts,
+      comments: Array.isArray(parsed.comments) ? parsed.comments : fresh.comments,
+      likes: Array.isArray(parsed.likes) ? parsed.likes : [],
+      pollVotes: Array.isArray(parsed.pollVotes) ? parsed.pollVotes : [],
+      shareLinks: Array.isArray(parsed.shareLinks) ? parsed.shareLinks : [],
+      referralClicks: Array.isArray(parsed.referralClicks) ? parsed.referralClicks : [],
+      ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
+      claims: Array.isArray(parsed.claims) ? parsed.claims : [],
+      needs: Array.isArray(parsed.needs) ? parsed.needs : [],
+    };
   }
 
   private persist(target: DatabaseSchema = this.db): void {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    writeFile(DB_FILE, JSON.stringify(target));
+  }
+
+  // The first version of the site came with invented comments, likes and votes. Real ones are kept.
+  private removeMadeUpActivity(): void {
+    const db = this.db;
+    if (!db.comments.some((c) => c.authorId.startsWith('seed_member_'))) return;
+    db.comments = db.comments.filter((c) => !c.authorId.startsWith('seed_member_'));
+    const samples = new Map(createSeedPosts().map((p) => [p.id, p]));
+    db.posts = db.posts.filter(
+      (p) => p.id !== 'post_feedback_email_recovery' || db.comments.some((c) => c.postId === p.id),
+    );
+    for (const post of db.posts) {
+      if (post.authorId !== 'system_bob') continue;
+      const sample = samples.get(post.id);
+      if (sample) {
+        post.title = sample.title;
+        post.body = sample.body;
+      }
+      post.likesCount = db.likes.filter((l) => l.postId === post.id).length;
+      post.commentsCount = db.comments.filter((c) => c.postId === post.id).length;
+      post.sharesCount = db.shareLinks.filter((l) => l.postId === post.id).length;
+      post.referralClicksCount = db.referralClicks.filter(
+        (c) => c.postId === post.id && c.outcome === 'credited',
+      ).length;
+      for (const option of post.pollOptions ?? []) {
+        option.votes = db.pollVotes.filter((v) => v.postId === post.id && v.optionId === option.id).length;
+      }
     }
-    const tmpPath = `${DB_PATH}.${process.pid}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(target, null, 2), 'utf8');
-    fs.renameSync(tmpPath, DB_PATH);
+    this.persist();
   }
 
   private pruneExpiredSessions(): void {

@@ -3,6 +3,7 @@ import { Lock, CheckCircle2, RotateCcw, Pin, Trash2, LogOut, Shield, Plus } from
 import { apiRequest } from '../lib/api.ts';
 import { categoryLabel, formatDateTime } from '../lib/format.ts';
 import { AdminPeople } from './AdminPeople.tsx';
+import { SiteContentEditor } from './SiteContentEditor.tsx';
 import { AdminClaimSummary, AdminOverviewResponse, ClaimStatus } from '../types.ts';
 
 interface AdminViewProps {
@@ -34,7 +35,7 @@ export function AdminView({
   const [activeClaimId, setActiveClaimId] = useState<string | null>(null);
   const [resolutionNote, setResolutionNote] = useState('');
   const [resolving, setResolving] = useState(false);
-  const [section, setSection] = useState<'needs' | 'members' | 'payouts' | 'posts' | 'clicks'>('needs');
+  const [section, setSection] = useState<'needs' | 'members' | 'payouts' | 'posts' | 'clicks' | 'content'>('needs');
 
   const checkStatus = useCallback(async () => {
     setStatusLoading(true);
@@ -306,7 +307,7 @@ export function AdminView({
 
       {/* Section Switcher */}
       <div className="flex flex-wrap items-center gap-1 p-1 bg-white border border-border-hairline rounded-xl w-fit">
-        {(['needs', 'members', 'payouts', 'posts', 'clicks'] as const).map((tab) => (
+        {(['needs', 'members', 'payouts', 'posts', 'clicks', 'content'] as const).map((tab) => (
           <button
             key={tab}
             type="button"
@@ -315,7 +316,7 @@ export function AdminView({
               section === tab ? 'bg-navy-900 text-white' : 'text-slate-600 hover:text-navy-900'
             }`}
           >
-            {tab === 'needs' ? 'Ward Needs' : tab === 'members' ? 'Members' : tab === 'payouts' ? 'Payout Queue' : tab === 'posts' ? 'Manage Posts' : 'Click Audit'}
+            {tab === 'needs' ? 'Ward Needs' : tab === 'members' ? 'Members' : tab === 'payouts' ? 'Payout Queue' : tab === 'posts' ? 'Manage Posts' : tab === 'clicks' ? 'Click Audit' : 'Page Text'}
           </button>
         ))}
       </div>
@@ -519,6 +520,8 @@ export function AdminView({
       )}
 
       {/* Recent Click Audit */}
+      {section === 'content' && <SiteContentEditor adminToken={adminToken} onNotify={onNotify} />}
+
       {section === 'clicks' && (
         <section className="bg-white rounded-2xl border border-border-hairline overflow-hidden">
           <div className="px-5 py-4 border-b border-border-hairline">

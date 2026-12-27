@@ -1,0 +1,22 @@
+{
+  "name": "bob-ceo-forum",
+  "main": "worker.ts",
+  "compatibility_date": "2026-08-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "alias": { "iconv-lite": "./iconv-stub.js" },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "single-page-application"
+  },
+  // Members, posts and answers live here.
+  "durable_objects": { "bindings": [{ "name": "FORUM", "class_name": "Forum" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Forum"] }],
+  // The older version's data. Read once to bring it over, never changed.
+  "kv_namespaces": [{ "binding": "FORUM_KV", "id": "dad987cf1d2542ffb4e644517d9cb28c" }],
+  "routes": [{ "pattern": "bobceo.co.ke", "custom_domain": true }],
+  // Keeps ADMIN_PASSCODE as set in the Cloudflare dashboard. Never write it in this file: GitHub is public.
+  "keep_vars": true,
+  "vars": { "NODE_ENV": "production", "APP_URL": "https://bobceo.co.ke" }
+}

@@ -12,3 +12,6 @@ coverage/
 !.env.example
 # Made by the Claude app
 .claude/launch.json
+# Made by the Cloudflare tool
+.wrangler/
+.dev.vars*

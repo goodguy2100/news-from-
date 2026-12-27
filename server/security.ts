@@ -1,20 +1,14 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
+import { readFile, writeFile } from './storage.ts';
 
 // Kept on disk so a member's own phone is still recognised after a restart.
 function loadDeviceSecret(): string {
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
-  const file = path.resolve(process.cwd(), 'data', 'device-secret');
-  try {
-    if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
-    const secret = crypto.randomBytes(32).toString('hex');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, secret, { mode: 0o600 });
-    return secret;
-  } catch {
-    return crypto.randomBytes(32).toString('hex');
-  }
+  const saved = readFile('device-secret');
+  if (saved) return saved;
+  const secret = crypto.randomBytes(32).toString('hex');
+  writeFile('device-secret', secret);
+  return secret;
 }
 
 const DEVICE_HASH_SECRET = loadDeviceSecret();
@@ -76,14 +70,13 @@ export function generateRefCode(): string {
   return out;
 }
 
+// Every way of writing a Kenyan number (+254 7.., 254 7.., 7.., 07..) becomes 07.. or 01..
 export function normalizePhone(raw: string): string {
-  const trimmed = String(raw || '').trim();
-  const hasPlus = trimmed.startsWith('+');
-  const digits = trimmed.replace(/\D/g, '');
-  if (digits.length < 7 || digits.length > 15) {
-    return '';
-  }
-  return hasPlus ? `+${digits}` : digits;
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) return '';
+  if (digits.length === 12 && digits.startsWith('254')) return `0${digits.slice(3)}`;
+  if (digits.length === 9 && /^[17]/.test(digits)) return `0${digits}`;
+  return digits;
 }
 
 export function maskPhone(phone: string): string {
